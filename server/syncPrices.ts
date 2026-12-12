@@ -26,10 +26,142 @@ let memoryCatalog: CatalogData | null = null;
 const NON_FOOD_FILTER_RE =
   /kaktus|orhidee|lill\b|potilill|taim\b|mänguasi|lego|pampers|mähkm|pesuvahend|pesugeel|loputusvahend|nõudepesu|wc-paber|tualettpaber|majapidamispaber|patarei|šampoon|dušigeel|hambapasta|deodorant|kassiliiv|kassitoit|koeratoit|küünal|süüte/i;
 
+const TOKEN_STOPWORDS = new Set([
+  'eesti',
+  'coop',
+  'rimi',
+  'maxima',
+  'multipakk',
+  'suur',
+  'väike',
+  'uus',
+  'klassikaline',
+  'maitsega',
+  'tükkidega',
+  'pak',
+  'pakitud',
+  'viil',
+  'viilutatud',
+  'väikepakk',
+]);
+
+function extractTitleTokens(title: string): string[] {
+  return (title.toLowerCase().match(/[a-zäöõü]{3,}/g) ?? []).filter(
+    (w) => !TOKEN_STOPWORDS.has(w),
+  );
+}
+
+function extractWeightToken(title: string): string | null {
+  const m = title.toLowerCase().match(/\b\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|tk)\b/);
+  return m ? m[0].replace(/\s+/g, '').replace(',', '.') : null;
+}
+
+interface ImageIndexEntry {
+  store: StoreId;
+  title: string;
+  tokens: Set<string>;
+  weight: string | null;
+  priceEur: number;
+  imageUrl: string;
+}
+
+function enrichMissingImages(
+  byStore: Record<StoreId, RawScrapedProduct[]>,
+): void {
+  const index: ImageIndexEntry[] = [];
+  const canonicalImages: Partial<Record<IngredientId, string>> = {};
+
+  // Prioritize Coop Haapsalu catalog images first, then Rimi & Maxima
+  for (const store of ['coop', 'rimi', 'maxima'] as StoreId[]) {
+    for (const item of byStore[store]) {
+      if (!item.imageUrl) continue;
+      const tokens = new Set(extractTitleTokens(item.title));
+      if (tokens.size === 0) continue;
+      index.push({
+        store,
+        title: item.title,
+        tokens,
+        weight: extractWeightToken(item.title),
+        priceEur: item.priceEur,
+        imageUrl: item.imageUrl,
+      });
+      const ingId = matchIngredient(item.title);
+      if (ingId && !canonicalImages[ingId]) {
+        canonicalImages[ingId] = item.imageUrl;
+      }
+    }
+  }
+
+  for (const store of ['coop', 'rimi', 'maxima'] as StoreId[]) {
+    for (const item of byStore[store]) {
+      if (item.imageUrl) continue;
+
+      const itemTokens = extractTitleTokens(item.title);
+      const itemWeight = extractWeightToken(item.title);
+      let bestScore = 0;
+      let bestOverlap = 0;
+      let bestEntry: ImageIndexEntry | null = null;
+
+      if (itemTokens.length > 0) {
+        for (const cand of index) {
+          let overlap = 0;
+          let maxTokenLen = 0;
+          for (const t of itemTokens) {
+            if (cand.tokens.has(t)) {
+              overlap++;
+              if (t.length > maxTokenLen) maxTokenLen = t.length;
+            }
+          }
+          if (overlap === 0) continue;
+
+          const shortTitleMatch =
+            overlap === 1 && itemTokens.length <= 2 && maxTokenLen >= 5;
+          if (overlap < 2 && !shortTitleMatch) continue;
+
+          let score = overlap * 10;
+          if (cand.store === item.store) score += 3;
+          if (itemWeight && cand.weight === itemWeight) score += 4;
+          if (overlap >= itemTokens.length) score += 2;
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestOverlap = overlap;
+            bestEntry = cand;
+          }
+        }
+      }
+
+      if (bestEntry) {
+        item.imageUrl = bestEntry.imageUrl;
+        // If matched to a Coop catalog item with high confidence and higher regular price, surface real % off
+        if (
+          bestEntry.store === item.store &&
+          bestOverlap >= 3 &&
+          item.regularPriceEur <= item.priceEur &&
+          bestEntry.priceEur > item.priceEur * 1.03 &&
+          bestEntry.priceEur < item.priceEur * 3
+        ) {
+          item.regularPriceEur = bestEntry.priceEur;
+          item.discountPct = Math.max(
+            1,
+            Math.round(((bestEntry.priceEur - item.priceEur) / bestEntry.priceEur) * 100),
+          );
+        }
+      } else {
+        const ingId = matchIngredient(item.title);
+        if (ingId && canonicalImages[ingId]) {
+          item.imageUrl = canonicalImages[ingId];
+        }
+      }
+    }
+  }
+}
+
 function buildCatalogFromRaw(
   byStore: Record<StoreId, RawScrapedProduct[]>,
   prevCatalog: CatalogData | null,
 ): CatalogData {
+  enrichMissingImages(byStore);
   const ingredientPrices: Partial<
     Record<IngredientId, Partial<Record<StoreId, MatchedProduct[]>>>
   > = {};
@@ -90,20 +222,18 @@ function buildCatalogFromRaw(
     }
   }
 
-  // Interleave top discounts from all 3 stores so every store is well represented
+  // Keep ALL qualifying food discounts per store (images & bigger % off first)
+  const sortDiscounts = (a: DiscountProduct, b: DiscountProduct) => {
+    const imgDiff = Number(Boolean(b.imageUrl)) - Number(Boolean(a.imageUrl));
+    if (imgDiff !== 0) return imgDiff;
+    if (b.discountPct !== a.discountPct) return b.discountPct - a.discountPct;
+    return a.priceEur - b.priceEur;
+  };
+
   const discountsByStore: Record<StoreId, DiscountProduct[]> = {
-    rimi: featuredPool
-      .filter((d) => d.store === 'rimi')
-      .sort((a, b) => b.discountPct - a.discountPct)
-      .slice(0, 70),
-    maxima: featuredPool
-      .filter((d) => d.store === 'maxima')
-      .sort((a, b) => b.discountPct - a.discountPct)
-      .slice(0, 70),
-    coop: featuredPool
-      .filter((d) => d.store === 'coop')
-      .sort((a, b) => b.discountPct - a.discountPct)
-      .slice(0, 70),
+    rimi: featuredPool.filter((d) => d.store === 'rimi').sort(sortDiscounts),
+    maxima: featuredPool.filter((d) => d.store === 'maxima').sort(sortDiscounts),
+    coop: featuredPool.filter((d) => d.store === 'coop').sort(sortDiscounts),
   };
 
   const featuredDiscounts: DiscountProduct[] = [];
@@ -120,7 +250,7 @@ function buildCatalogFromRaw(
 
   const makeStat = (store: StoreId, sourceLabel: string): StoreStat => {
     const items = byStore[store];
-    const discountedCount = items.filter((i) => i.isOnSale).length;
+    const discountedCount = discountsByStore[store].length;
     const matchedCount = storeMatchedIngs[store].size;
     return {
       totalScraped: items.length,
