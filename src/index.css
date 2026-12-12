@@ -1,0 +1,190 @@
+@import '@fontsource/onest/400.css';
+@import '@fontsource/onest/500.css';
+@import '@fontsource/onest/600.css';
+@import '@fontsource/onest/700.css';
+@import '@fontsource/onest/800.css';
+@import 'tailwindcss';
+
+:root {
+  --bg-canvas: #f5f6f4;
+  --surface: #ffffff;
+  --surface-tonal: #ecefe9;
+  --surface-selected: #edf6f0;
+  --border-hairline: #e4e8e3;
+  --border-strong: #cdd5cd;
+  --pine: #12372a;
+  --pine-hover: #1b4d3c;
+  --herb: #16794b;
+  --herb-tint: #e1f5ea;
+  --mint: #52d18a;
+  --warn-ink: #b54708;
+  --warn-tint: #fef0c7;
+  --ink: #111614;
+  --ink-secondary: #4e5954;
+  --ink-muted: #707c76;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: 'Onest', system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background-color: var(--bg-canvas);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: #cdebd9;
+    color: #111614;
+  }
+
+  button,
+  a,
+  input,
+  select {
+    font-family: inherit;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--pine);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.korvik-card {
+  background-color: var(--surface);
+  border-radius: 16px;
+  border: 1px solid var(--border-hairline);
+}
+
+.korvik-tile {
+  background-color: var(--surface);
+  border-radius: 16px;
+  border: 1.5px solid var(--border-hairline);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.korvik-tile:hover {
+  border-color: var(--border-strong);
+}
+
+.korvik-tile:active {
+  transform: scale(0.985);
+}
+
+.korvik-tile-selected {
+  background-color: var(--surface-selected);
+  border-color: var(--pine);
+  border-width: 2px;
+}
+
+.btn-primary {
+  background-color: var(--pine);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 14px;
+  box-shadow: 0 6px 16px rgba(18, 55, 42, 0.16);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--pine-hover);
+  box-shadow: 0 8px 20px rgba(18, 55, 42, 0.22);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.btn-primary:disabled {
+  opacity: 0.4;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background-color: var(--surface-tonal);
+  color: var(--ink);
+  font-weight: 700;
+  border-radius: 14px;
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: #e2e7df;
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Sleek Nordic Pine range slider with active fill */
+input[type='range'].korvik-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #12372a 0%,
+    #12372a var(--slider-pct, 50%),
+    #dce2db var(--slider-pct, 50%),
+    #dce2db 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].korvik-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3.5px solid #12372a;
+  box-shadow: 0 2px 8px rgba(17, 22, 20, 0.2);
+  transition: transform 120ms ease;
+}
+
+input[type='range'].korvik-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+}
+
+input[type='range'].korvik-slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3.5px solid #12372a;
+  box-shadow: 0 2px 8px rgba(17, 22, 20, 0.2);
+}
+
+.safe-bottom-bar {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
