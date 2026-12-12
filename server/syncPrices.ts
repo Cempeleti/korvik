@@ -17,8 +17,11 @@ import { scrapeRimi } from './scrapers/rimi';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const CATALOG_PATH = path.resolve(__dirname, '../data/catalog.json');
+export const PUBLIC_CATALOG_PATH = path.resolve(__dirname, '../public/catalog.json');
+const TMP_CATALOG_PATH = '/tmp/catalog.json';
 
 let inFlightSync: Promise<CatalogData> | null = null;
+let memoryCatalog: CatalogData | null = null;
 
 const NON_FOOD_FILTER_RE =
   /kaktus|orhidee|lill\b|potilill|taim\b|mänguasi|lego|pampers|mähkm|pesuvahend|pesugeel|loputusvahend|nõudepesu|wc-paber|tualettpaber|majapidamispaber|patarei|šampoon|dušigeel|hambapasta|deodorant|kassiliiv|kassitoit|koeratoit|küünal|süüte/i;
@@ -159,12 +162,26 @@ function buildCatalogFromRaw(
 }
 
 export async function readCachedCatalog(): Promise<CatalogData | null> {
-  try {
-    const raw = await fs.readFile(CATALOG_PATH, 'utf-8');
-    return JSON.parse(raw) as CatalogData;
-  } catch {
-    return null;
+  if (memoryCatalog) return memoryCatalog;
+
+  const candidates = [
+    ...(process.env.VERCEL ? [TMP_CATALOG_PATH] : []),
+    CATALOG_PATH,
+    path.resolve(process.cwd(), 'data/catalog.json'),
+    PUBLIC_CATALOG_PATH,
+  ];
+
+  for (const filePath of candidates) {
+    try {
+      const raw = await fs.readFile(filePath, 'utf-8');
+      const parsed = JSON.parse(raw) as CatalogData;
+      memoryCatalog = parsed;
+      return parsed;
+    } catch {
+      // Try next candidate
+    }
   }
+  return null;
 }
 
 export async function refreshCatalog(): Promise<CatalogData> {
@@ -192,8 +209,26 @@ export async function refreshCatalog(): Promise<CatalogData> {
       prev,
     );
 
-    await fs.mkdir(path.dirname(CATALOG_PATH), { recursive: true });
-    await fs.writeFile(CATALOG_PATH, JSON.stringify(catalog, null, 2), 'utf-8');
+    memoryCatalog = catalog;
+
+    const payload = JSON.stringify(catalog, null, 2);
+    if (process.env.VERCEL) {
+      try {
+        await fs.writeFile(TMP_CATALOG_PATH, payload, 'utf-8');
+      } catch {
+        // Ignore read-only / tmp write errors on serverless
+      }
+    } else {
+      for (const dest of [CATALOG_PATH, PUBLIC_CATALOG_PATH]) {
+        try {
+          await fs.mkdir(path.dirname(dest), { recursive: true });
+          await fs.writeFile(dest, payload, 'utf-8');
+        } catch {
+          // Keep going if one path fails
+        }
+      }
+    }
+
     return catalog;
   })();
 
