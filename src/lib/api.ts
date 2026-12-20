@@ -6,6 +6,7 @@ export const EMPTY_FALLBACK_CATALOG: CatalogData = {
     rimi: { totalScraped: 0, discountedCount: 0, matchedIngredients: 0, status: 'fallback', sourceLabel: 'rimi.ee/epood' },
     maxima: { totalScraped: 0, discountedCount: 0, matchedIngredients: 0, status: 'fallback', sourceLabel: 'barbora.ee (Maxima)' },
     coop: { totalScraped: 0, discountedCount: 0, matchedIngredients: 0, status: 'fallback', sourceLabel: 'coophaapsalu.ee (Coop)' },
+    selver: { totalScraped: 0, discountedCount: 0, matchedIngredients: 0, status: 'fallback', sourceLabel: 'selver.ee' },
   },
   ingredientPrices: {},
   featuredDiscounts: [],

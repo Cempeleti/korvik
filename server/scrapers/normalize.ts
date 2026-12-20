@@ -1,5 +1,5 @@
 import { INGREDIENT_MAP, INGREDIENTS } from '../../shared/ingredients';
-import type { BaseUnit, IngredientId, MatchedProduct, StoreId } from '../../shared/types';
+import type { BaseUnit, IngredientDef, IngredientId, MatchedProduct, StoreId } from '../../shared/types';
 
 export interface RawScrapedProduct {
   id: string;
@@ -12,6 +12,9 @@ export interface RawScrapedProduct {
   loyaltyRequired: boolean;
   unitPriceEur?: number;
   unitPriceType?: 'kg' | 'l' | 'tk';
+  pack?: { packSize: number; packUnit: BaseUnit };
+  isLoose?: boolean;
+  ingredientId?: IngredientId | null;
   categoryLabel: string;
   imageUrl?: string;
   productUrl?: string;
@@ -95,7 +98,10 @@ export function parsePackSize(
   };
 }
 
-export function matchIngredient(title: string): IngredientId | undefined {
+export function matchIngredient(
+  title: string,
+  accepts?: (ingredient: IngredientDef) => boolean,
+): IngredientId | undefined {
   const normalized = title.trim();
   if (!normalized) return undefined;
 
@@ -103,11 +109,15 @@ export function matchIngredient(title: string): IngredientId | undefined {
     const matched = ing.matchRules.include.some((re) => re.test(normalized));
     if (!matched) continue;
     const excluded = ing.matchRules.exclude?.some((re) => re.test(normalized)) ?? false;
-    if (!excluded) {
+    if (!excluded && (!accepts || accepts(ing))) {
       return ing.id;
     }
   }
   return undefined;
+}
+
+export function matchProductIngredient(raw: RawScrapedProduct): IngredientId | undefined {
+  return raw.ingredientId === undefined ? matchIngredient(raw.title) : raw.ingredientId ?? undefined;
 }
 
 export function toMatchedProduct(
@@ -115,7 +125,7 @@ export function toMatchedProduct(
   ingredientId: IngredientId,
 ): MatchedProduct {
   const def = INGREDIENT_MAP[ingredientId];
-  const { packSize, packUnit } = parsePackSize(
+  const { packSize, packUnit } = (raw.pack?.packUnit === def.baseUnit ? raw.pack : undefined) ?? parsePackSize(
     raw.title,
     def.baseUnit,
     raw.priceEur,
@@ -131,7 +141,7 @@ export function toMatchedProduct(
   const baseDivisor =
     effectiveUnit === 'pcs' ? effectivePackSize : effectivePackSize / 1000;
   const unitPricePerBase =
-    raw.unitPriceEur && raw.unitPriceEur > 0
+    raw.unitPriceEur && raw.unitPriceEur > 0 && (!raw.pack || raw.pack.packUnit === effectiveUnit)
       ? round2(raw.unitPriceEur)
       : round2(raw.priceEur / Math.max(0.01, baseDivisor));
 
@@ -147,6 +157,7 @@ export function toMatchedProduct(
     loyaltyRequired: raw.loyaltyRequired,
     packSize: effectivePackSize,
     packUnit: effectiveUnit,
+    isLoose: raw.isLoose,
     unitPricePerBase,
     imageUrl: raw.imageUrl,
     productUrl: raw.productUrl,

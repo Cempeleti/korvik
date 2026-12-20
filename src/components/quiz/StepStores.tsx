@@ -1,6 +1,6 @@
 import { Check } from '@phosphor-icons/react';
 import { STORE_META } from '@shared/ingredients';
-import type { CatalogData, StoreId } from '@shared/types';
+import { STORE_IDS, type CatalogData, type StoreId } from '@shared/types';
 import { StoreBadge } from '../StoreBadge';
 
 interface StepStoresProps {
@@ -10,8 +10,6 @@ interface StepStoresProps {
   onToggleStore: (store: StoreId) => void;
   onToggleLoyalty: () => void;
 }
-
-const STORE_ORDER: StoreId[] = ['rimi', 'maxima', 'coop'];
 
 function formatDealsWord(count: number): string {
   const mod100 = count % 100;
@@ -29,7 +27,7 @@ export function StepStores({
   onToggleStore,
   onToggleLoyalty,
 }: StepStoresProps) {
-  const activeDeals = STORE_ORDER.filter((s) => stores.includes(s)).reduce(
+  const activeDeals = stores.reduce(
     (sum, s) => sum + (catalog.storeStats[s]?.discountedCount ?? 0),
     0,
   );
@@ -41,7 +39,7 @@ export function StepStores({
           В каких магазинах выбираем продукты?
         </h1>
         <p className="mt-2 text-sm font-medium leading-relaxed text-[#4E5954]">
-          Отметь 1–3 сети рядом с домом — соберём меню из реальных товаров.
+          Выбери магазины рядом с домом, чтобы сравнить цены и собрать корзину.
           {activeDeals > 0 ? (
             <span className="ml-1 font-semibold text-[#16794B] tabular-nums">
               В базе сейчас {activeDeals} {formatDealsWord(activeDeals)}.
@@ -50,8 +48,8 @@ export function StepStores({
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        {STORE_ORDER.map((storeId) => {
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {STORE_IDS.map((storeId) => {
           const selected = stores.includes(storeId);
           const meta = STORE_META[storeId];
           const stat = catalog.storeStats[storeId];
@@ -83,7 +81,7 @@ export function StepStores({
                   ? `${deals} ${formatDealsWord(deals)}`
                   : stat && stat.totalScraped > 0
                     ? `${stat.totalScraped} товаров`
-                    : 'Каталог'}
+                    : 'Нет цен'}
               </span>
             </button>
           );
@@ -101,7 +99,8 @@ export function StepStores({
             Учитывать скидки по картам клиента
           </p>
           <p className="mt-0.5 text-xs font-medium text-[#707C76]">
-            Sinu Rimi, Aitäh kaart и Säästukaart
+            {STORE_IDS.filter((store) => store !== 'selver')
+              .map((store) => STORE_META[store].loyaltyName).join(', ')}
           </p>
         </div>
 

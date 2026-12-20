@@ -261,7 +261,7 @@ export function ResultDashboard({
               <p className="text-[11px] font-medium text-white/65">
                 Магазины
               </p>
-              <div className="mt-1 flex items-center gap-1.5">
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 {activeStores.map((sid) => (
                   <StoreBadge key={sid} store={sid} size="xs" />
                 ))}

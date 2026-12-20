@@ -330,7 +330,7 @@ export function App() {
             ) : null}
           </div>
 
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             {quiz.stores.length > 0 ? (
               quiz.stores.map((sid) => <StoreBadge key={sid} store={sid} size="sm" />)
             ) : (

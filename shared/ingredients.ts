@@ -31,6 +31,15 @@ export const STORE_META: Record<
     loyaltyName: 'Säästukaart',
     siteUrl: 'https://www.coop.ee/pakkumised',
   },
+  selver: {
+    id: 'selver',
+    name: 'Selver',
+    color: '#005DAA',
+    bgTint: '#ECF5FC',
+    logoUrl: '/logos/selver.png',
+    loyaltyName: 'Partnerkaart',
+    siteUrl: 'https://www.selver.ee',
+  },
 };
 
 export const DEPARTMENT_LABELS: Record<IngredientDef['department'], string> = {
@@ -91,7 +100,7 @@ export const INGREDIENTS: IngredientDef[] = [
     dislikeTags: [],
     estimatedPriceEur: 3.39,
     matchRules: {
-      include: [/kana(?:rinna)?filee/i, /broilerifilee/i, /kanafilee/i],
+      include: [/kana(?:\s*rinna)?\s*filee/i, /broileri\s*(?:rinna)?filee/i],
       exclude: [/suitsut|sink|vorst|pasteet|marineer|küpset|salat|supi|kastmes|koera|kassi/i],
     },
   },
@@ -121,7 +130,7 @@ export const INGREDIENTS: IngredientDef[] = [
     dislikeTags: ['pork'],
     estimatedPriceEur: 3.19,
     matchRules: {
-      include: [/seakaelakarbonaad|seavälisfilee|sealiha|seafilee|sealihatükid|seapraad/i],
+      include: [/sea\s*(?:kaelakarbonaad|välisfilee|sisefilee|liha|filee|lihatükid|praad)/i],
       exclude: [/suitsut|sink|vorst|peekon|šaslõkk|šašlõkk|pelmeen|koera|kassi|pasteet/i],
     },
   },
@@ -181,7 +190,7 @@ export const INGREDIENTS: IngredientDef[] = [
     dislikeTags: ['fish_taste'],
     estimatedPriceEur: 3.49,
     matchRules: {
-      include: [/heigifilee|mintai|tursafilee|kohafilee|pangasiuse|tilapia|kalafilee/i],
+      include: [/heigifilee|mintai|tursafilee|kohafilee|panga{1,2}siuse|tilapia|kalafilee/i],
       exclude: [/kalapulgad|paneeritud|konserv|krõps|kassi|koera/i],
     },
   },
@@ -778,7 +787,7 @@ export const INGREDIENTS: IngredientDef[] = [
     dislikeTags: ['sugar'],
     estimatedPriceEur: 3.49,
     matchRules: {
-      include: [/lillemesi|\bmesi\s+\d/i],
+      include: [/lillemesi|\bmesi(?=\s+\d|,)/i],
       exclude: [/sinep|kaste|tee|küpsis|kompvek|pähklid/i],
     },
   },

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowSquareOut, MagnifyingGlass } from '@phosphor-icons/react';
 import { STORE_META } from '@shared/ingredients';
-import type { CatalogData, StoreId } from '@shared/types';
+import { STORE_IDS, type CatalogData, type StoreId } from '@shared/types';
 import { StoreBadge, StorePill } from '../StoreBadge';
 
 interface DiscountsTabProps {
@@ -58,6 +58,7 @@ export function DiscountsTab({ catalog, selectedStores }: DiscountsTabProps) {
           <button
             type="button"
             onClick={() => selectStoreFilter('all')}
+            aria-pressed={storeFilter === 'all'}
             className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
               storeFilter === 'all'
                 ? 'bg-[#12372A] text-white'
@@ -66,13 +67,14 @@ export function DiscountsTab({ catalog, selectedStores }: DiscountsTabProps) {
           >
             Выбранные сети
           </button>
-          {(['rimi', 'maxima', 'coop'] as StoreId[]).map((sid) => {
+          {STORE_IDS.map((sid) => {
             const active = storeFilter === sid;
             return (
               <button
                 key={sid}
                 type="button"
                 onClick={() => selectStoreFilter(sid)}
+                aria-pressed={active}
                 className={`inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-1.5 text-xs font-bold transition-colors tabular-nums ${
                   active
                     ? 'bg-[#12372A] text-white'
@@ -154,7 +156,7 @@ export function DiscountsTab({ catalog, selectedStores }: DiscountsTabProps) {
                         <div className="flex flex-col items-center gap-1.5 text-center">
                           <StoreBadge store={item.store} size="md" />
                           <span className="text-[10px] font-semibold text-[#707C76]">
-                            Акция буклета
+                            {item.store === 'coop' ? 'Акция буклета' : 'Фото недоступно'}
                           </span>
                         </div>
                       )}

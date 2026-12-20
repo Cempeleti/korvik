@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ArrowSquareOut, Check, ShoppingBag } from '@phosphor-icons/react';
 import { DEPARTMENT_LABELS, INGREDIENT_MAP, STORE_META } from '@shared/ingredients';
 import type { MealPlanResult, ShoppingItem, StoreId } from '@shared/types';
@@ -28,6 +29,7 @@ export function ShoppingListTab({
   onChangeSingleStoreMode,
   onToggleChecked,
 }: ShoppingListTabProps) {
+  const [onlyRemaining, setOnlyRemaining] = useState(false);
   const activeItems: ShoppingItem[] =
     singleStoreMode && plan.bestSingleStore
       ? plan.bestSingleStore.items
@@ -43,10 +45,15 @@ export function ShoppingListTab({
     : 0;
 
   const checkedSet = new Set(checkedIds);
-  const doneCount = activeItems.filter((i) => checkedSet.has(i.id)).length;
+  const remainingItems = activeItems.filter((item) => !checkedSet.has(item.id));
+  const doneCount = activeItems.length - remainingItems.length;
+  const visibleItems = onlyRemaining ? remainingItems : activeItems;
+  const visibleTotal = onlyRemaining
+    ? remainingItems.reduce((sum, item) => sum + item.totalPriceEur, 0)
+    : activeTotal;
 
   const byStore = new Map<StoreId, ShoppingItem[]>();
-  for (const item of activeItems) {
+  for (const item of visibleItems) {
     const arr = byStore.get(item.store) ?? [];
     arr.push(item);
     byStore.set(item.store, arr);
@@ -101,13 +108,32 @@ export function ShoppingListTab({
       ) : null}
 
       {/* Shopping progress */}
-      <div className="flex items-center justify-between px-1 text-xs font-bold text-[#4E5954] tabular-nums">
-        <span className="inline-flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1 text-xs font-bold text-[#4E5954] tabular-nums">
+        <span role="status" className="inline-flex items-center gap-1.5">
           <ShoppingBag size={15} weight="bold" className="text-[#12372A]" />
           Куплено {doneCount} из {activeItems.length} позиций
         </span>
-        <span className="text-[#111614]">Итого: {activeTotal.toFixed(2)} €</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#E4E8E3] bg-white px-2.5 py-2 text-[#111614]">
+            <input
+              type="checkbox"
+              checked={onlyRemaining}
+              onChange={(event) => setOnlyRemaining(event.target.checked)}
+              className="h-4 w-4 accent-[#12372A]"
+            />
+            Осталось купить
+          </label>
+          <span className="text-[#111614]">
+            {onlyRemaining ? 'Остаток' : 'Итого'} {visibleTotal.toFixed(2)} €
+          </span>
+        </div>
       </div>
+
+      {visibleItems.length === 0 ? (
+        <p className="korvik-card p-6 text-center text-sm text-[#4E5954]">
+          {activeItems.length > 0 ? 'Все позиции куплены.' : 'Список покупок пуст.'}
+        </p>
+      ) : null}
 
       {/* Grouped store cards with real PNG logos */}
       {Array.from(byStore.entries()).map(([storeId, items]) => {
@@ -134,7 +160,7 @@ export function ShoppingListTab({
               {items.map((item) => {
                 const checked = checkedSet.has(item.id);
                 const def = INGREDIENT_MAP[item.ingredientId];
-                const isLoose = Boolean(def.looseProduce);
+                const isLoose = Boolean(def.looseProduce && item.product.isLoose !== false);
 
                 return (
                   <li

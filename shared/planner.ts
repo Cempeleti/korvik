@@ -182,7 +182,7 @@ export function buildShoppingListForMeals(
     let totalPriceEur = effPackPrice;
     let regularTotalPriceEur = regPackPrice;
 
-    if (def.looseProduce && product.packUnit === 'g') {
+    if (def.looseProduce && product.isLoose !== false && product.packUnit === 'g') {
       // Loose produce (potatoes, carrots, apples, etc.) can be weighed in 200g increments
       const weighedGrams = Math.max(200, Math.ceil(reqAmt / 100) * 100);
       const pricePerKg = product.unitPricePerBase > 0

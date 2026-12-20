@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { INGREDIENT_MAP } from '../shared/ingredients';
 import {
+  buildShoppingListForMeals,
   generateMealPlan,
   getDishAlternatives,
   swapMealInPlan,
 } from '../shared/planner';
+import { RECIPES } from '../shared/recipes';
 import type { CatalogData, QuizState } from '../shared/types';
 
 const MOCK_CATALOG: CatalogData = {
@@ -13,6 +15,7 @@ const MOCK_CATALOG: CatalogData = {
     rimi: { totalScraped: 120, discountedCount: 30, matchedIngredients: 25, status: 'live', sourceLabel: 'rimi.ee' },
     maxima: { totalScraped: 140, discountedCount: 35, matchedIngredients: 28, status: 'live', sourceLabel: 'barbora.ee' },
     coop: { totalScraped: 90, discountedCount: 20, matchedIngredients: 22, status: 'live', sourceLabel: 'coophaapsalu.ee' },
+    selver: { totalScraped: 0, discountedCount: 0, matchedIngredients: 0, status: 'fallback', sourceLabel: 'selver.ee' },
   },
   ingredientPrices: {
     chicken_fillet: {
@@ -92,6 +95,49 @@ const BASE_QUIZ: QuizState = {
 };
 
 describe('planner engine', () => {
+  it('charges for the entire Selver pack of prepacked produce', () => {
+    const recipe = RECIPES.find((entry) => entry.ingredients.some(({ ingredientId }) => ingredientId === 'potato'))!;
+    const quiz: QuizState = { ...BASE_QUIZ, stores: ['selver'] };
+    const catalog: CatalogData = {
+      ...MOCK_CATALOG,
+      ingredientPrices: {
+        potato: {
+          selver: [{
+            id: 'selver-potato-pack',
+            store: 'selver',
+            ingredientId: 'potato',
+            title: 'Kartul 2 kg',
+            priceEur: 3,
+            regularPriceEur: 3,
+            discountPct: 0,
+            isOnSale: false,
+            loyaltyRequired: false,
+            packSize: 2000,
+            packUnit: 'g',
+            unitPricePerBase: 1.5,
+            isEstimated: false,
+            isLoose: false,
+          }],
+        },
+      },
+    };
+    const meals = [{
+      recipe,
+      dayIndex: 0,
+      mealType: recipe.mealTypes[0],
+      servingsMultiplier: 1,
+      isLeftover: false,
+      estimatedMealCostEur: 0,
+      hasDiscountedIngredient: false,
+    }];
+    const cart = buildShoppingListForMeals(meals, quiz.stores, catalog, quiz);
+    expect(cart.items.find(({ ingredientId }) => ingredientId === 'potato')).toMatchObject({
+      packsNeeded: 1,
+      boughtAmount: 2000,
+      totalPriceEur: 3,
+    });
+  });
+
   it('strictly excludes all selected allergens and dislikes across every meal', () => {
     const restrictedQuiz: QuizState = {
       ...BASE_QUIZ,

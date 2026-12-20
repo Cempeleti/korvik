@@ -1,4 +1,4 @@
-import type { MealPlanResult, QuizState } from '@shared/types';
+import { STORE_IDS, type MealPlanResult, type QuizState } from '@shared/types';
 
 const QUIZ_KEY = 'korvik_quiz_v1';
 const PLAN_KEY = 'korvik_plan_v1';
@@ -6,7 +6,7 @@ const CHECKED_KEY = 'korvik_checked_items_v1';
 const SCREEN_KEY = 'korvik_screen_v1';
 
 export const DEFAULT_QUIZ_STATE: QuizState = {
-  stores: ['rimi', 'maxima', 'coop'],
+  stores: [...STORE_IDS],
   hasLoyaltyCards: true,
   adults: 2,
   childrenAges: [],

@@ -1,4 +1,5 @@
-export type StoreId = 'rimi' | 'maxima' | 'coop';
+export const STORE_IDS = ['rimi', 'maxima', 'coop', 'selver'] as const;
+export type StoreId = (typeof STORE_IDS)[number];
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
@@ -121,6 +122,7 @@ export interface MatchedProduct {
   loyaltyRequired: boolean;
   packSize: number;
   packUnit: BaseUnit;
+  isLoose?: boolean;
   unitPricePerBase: number; // €/kg, €/l, or €/pc
   imageUrl?: string;
   productUrl?: string;

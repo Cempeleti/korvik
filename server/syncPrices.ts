@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INGREDIENTS } from '../shared/ingredients';
+import { STORE_IDS } from '../shared/types';
 import type {
   CatalogData,
   DiscountProduct,
@@ -12,8 +13,9 @@ import type {
 } from '../shared/types';
 import { scrapeBarbora } from './scrapers/barbora';
 import { scrapeCoop } from './scrapers/coop';
-import { matchIngredient, toMatchedProduct, type RawScrapedProduct } from './scrapers/normalize';
+import { matchProductIngredient, toMatchedProduct, type RawScrapedProduct } from './scrapers/normalize';
 import { scrapeRimi } from './scrapers/rimi';
+import { scrapeSelver } from './scrapers/selver';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const CATALOG_PATH = path.resolve(__dirname, '../data/catalog.json');
@@ -31,6 +33,7 @@ const TOKEN_STOPWORDS = new Set([
   'coop',
   'rimi',
   'maxima',
+  'selver',
   'multipakk',
   'suur',
   'väike',
@@ -71,8 +74,8 @@ function enrichMissingImages(
   const index: ImageIndexEntry[] = [];
   const canonicalImages: Partial<Record<IngredientId, string>> = {};
 
-  // Prioritize Coop Haapsalu catalog images first, then Rimi & Maxima
-  for (const store of ['coop', 'rimi', 'maxima'] as StoreId[]) {
+  const imageStoreOrder: StoreId[] = ['coop', 'rimi', 'maxima', 'selver'];
+  for (const store of imageStoreOrder) {
     for (const item of byStore[store]) {
       if (!item.imageUrl) continue;
       const tokens = new Set(extractTitleTokens(item.title));
@@ -85,14 +88,14 @@ function enrichMissingImages(
         priceEur: item.priceEur,
         imageUrl: item.imageUrl,
       });
-      const ingId = matchIngredient(item.title);
+      const ingId = matchProductIngredient(item);
       if (ingId && !canonicalImages[ingId]) {
         canonicalImages[ingId] = item.imageUrl;
       }
     }
   }
 
-  for (const store of ['coop', 'rimi', 'maxima'] as StoreId[]) {
+  for (const store of imageStoreOrder) {
     for (const item of byStore[store]) {
       if (item.imageUrl) continue;
 
@@ -133,8 +136,9 @@ function enrichMissingImages(
 
       if (bestEntry) {
         item.imageUrl = bestEntry.imageUrl;
-        // If matched to a Coop catalog item with high confidence and higher regular price, surface real % off
+        // Selver already supplies both prices for the exact SKU.
         if (
+          item.store !== 'selver' &&
           bestEntry.store === item.store &&
           bestOverlap >= 3 &&
           item.regularPriceEur <= item.priceEur &&
@@ -148,7 +152,7 @@ function enrichMissingImages(
           );
         }
       } else {
-        const ingId = matchIngredient(item.title);
+        const ingId = matchProductIngredient(item);
         if (ingId && canonicalImages[ingId]) {
           item.imageUrl = canonicalImages[ingId];
         }
@@ -170,16 +174,17 @@ function buildCatalogFromRaw(
     rimi: new Set(),
     maxima: new Set(),
     coop: new Set(),
+    selver: new Set(),
   };
 
   const featuredPool: DiscountProduct[] = [];
 
-  for (const store of ['rimi', 'maxima', 'coop'] as StoreId[]) {
+  for (const store of STORE_IDS) {
     const rawList = byStore[store];
     const perIng = new Map<IngredientId, MatchedProduct[]>();
 
     for (const raw of rawList) {
-      const matchedId = matchIngredient(raw.title);
+      const matchedId = matchProductIngredient(raw);
       if (matchedId) {
         const matchedProd = toMatchedProduct(raw, matchedId);
         storeMatchedIngs[store].add(matchedId);
@@ -234,16 +239,13 @@ function buildCatalogFromRaw(
     rimi: featuredPool.filter((d) => d.store === 'rimi').sort(sortDiscounts),
     maxima: featuredPool.filter((d) => d.store === 'maxima').sort(sortDiscounts),
     coop: featuredPool.filter((d) => d.store === 'coop').sort(sortDiscounts),
+    selver: featuredPool.filter((d) => d.store === 'selver').sort(sortDiscounts),
   };
 
   const featuredDiscounts: DiscountProduct[] = [];
-  const maxLen = Math.max(
-    discountsByStore.rimi.length,
-    discountsByStore.maxima.length,
-    discountsByStore.coop.length,
-  );
+  const maxLen = Math.max(...STORE_IDS.map((store) => discountsByStore[store].length));
   for (let i = 0; i < maxLen; i++) {
-    for (const s of ['rimi', 'maxima', 'coop'] as StoreId[]) {
+    for (const s of STORE_IDS) {
       if (discountsByStore[s][i]) featuredDiscounts.push(discountsByStore[s][i]);
     }
   }
@@ -266,10 +268,11 @@ function buildCatalogFromRaw(
     rimi: makeStat('rimi', 'rimi.ee/epood'),
     maxima: makeStat('maxima', 'barbora.ee (Maxima)'),
     coop: makeStat('coop', 'coophaapsalu.ee (Coop)'),
+    selver: makeStat('selver', 'selver.ee'),
   };
 
   if (prevCatalog) {
-    for (const store of ['rimi', 'maxima', 'coop'] as StoreId[]) {
+    for (const store of STORE_IDS) {
       if (byStore[store].length === 0 && prevCatalog.storeStats[store]?.totalScraped > 0) {
         storeStats[store] = { ...prevCatalog.storeStats[store], status: 'partial' };
         for (const ing of INGREDIENTS) {
@@ -319,13 +322,14 @@ export async function refreshCatalog(): Promise<CatalogData> {
 
   inFlightSync = (async () => {
     const prev = await readCachedCatalog();
-    const [rimiItems, maximaItems, coopItems] = await Promise.all([
+    const [rimiItems, maximaItems, coopItems, selverItems] = await Promise.all([
       scrapeRimi(),
       scrapeBarbora(),
       scrapeCoop(),
+      scrapeSelver(),
     ]);
 
-    const totalFound = rimiItems.length + maximaItems.length + coopItems.length;
+    const totalFound = rimiItems.length + maximaItems.length + coopItems.length + selverItems.length;
     if (totalFound === 0 && prev) {
       return prev;
     }
@@ -335,6 +339,7 @@ export async function refreshCatalog(): Promise<CatalogData> {
         rimi: rimiItems,
         maxima: maximaItems,
         coop: coopItems,
+        selver: selverItems,
       },
       prev,
     );
@@ -374,7 +379,7 @@ const isDirectRun =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isDirectRun) {
-  console.log('Syncing live prices from Rimi, Maxima (Barbora), and Coop...');
+  console.log('Syncing live prices from Rimi, Maxima (Barbora), Coop, and Selver...');
   refreshCatalog()
     .then((cat) => {
       console.log(`Updated at: ${cat.updatedAt}`);
